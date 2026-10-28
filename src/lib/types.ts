@@ -64,6 +64,14 @@ export const GAME_STATUS_COLORS: Record<Game["status"], string> = {
   dropped: "bg-red-100 text-red-600",
 };
 
+export interface WeightRecord {
+  id: string;
+  weight: number;
+  recorded_at: string;
+  note: string | null;
+  created_at: string;
+}
+
 export interface Album {
   id: string;
   title: string;

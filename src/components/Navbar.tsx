@@ -9,6 +9,7 @@ const navItems = [
   { href: "/albums", label: "相册" },
   { href: "/movies", label: "电影" },
   { href: "/games", label: "游戏" },
+  { href: "/toolbox", label: "工具箱" },
 ];
 
 export default function Navbar() {

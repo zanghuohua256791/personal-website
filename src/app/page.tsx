@@ -253,7 +253,7 @@ export default function HomePage() {
         </section>
       )}
 
-      <section className="grid gap-6 sm:grid-cols-3">
+      <section className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
         <Link
           href="/travel"
           className="group rounded-xl bg-white p-6 shadow-sm ring-1 ring-black/5 transition-shadow hover:shadow-md"
@@ -277,6 +277,14 @@ export default function HomePage() {
           <div className="mb-3 text-3xl">🎮</div>
           <h3 className="text-lg font-semibold text-[#1A1A1A]">游戏</h3>
           <p className="mt-1 text-sm text-gray-400">探索世界，体验人生</p>
+        </Link>
+        <Link
+          href="/toolbox"
+          className="group rounded-xl bg-white p-6 shadow-sm ring-1 ring-black/5 transition-shadow hover:shadow-md"
+        >
+          <div className="mb-3 text-3xl">🧰</div>
+          <h3 className="text-lg font-semibold text-[#1A1A1A]">工具箱</h3>
+          <p className="mt-1 text-sm text-gray-400">实用小工具，提升效率</p>
         </Link>
       </section>
     </div>
