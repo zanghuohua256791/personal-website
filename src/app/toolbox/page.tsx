@@ -2,12 +2,6 @@ import Link from "next/link";
 
 const tools = [
   {
-    href: "/toolbox/ghost",
-    icon: "👻",
-    title: "梦幻捉鬼",
-    description: "选择地点输入坐标，在地图上标出候选出鬼位置",
-  },
-  {
     href: "/toolbox/mortgage",
     icon: "🏠",
     title: "房贷计算器",
