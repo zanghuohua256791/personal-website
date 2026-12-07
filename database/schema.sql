@@ -56,6 +56,22 @@ CREATE TABLE games (
   updated_at  TIMESTAMPTZ DEFAULT now()
 );
 
+-- 游戏收支账本（购买 / 出售流水）
+CREATE TABLE IF NOT EXISTS game_transactions (
+  id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  type              TEXT NOT NULL CHECK (type IN ('buy', 'sell')),
+  game_name         TEXT NOT NULL,
+  platform          TEXT,
+  amount            NUMERIC(12, 2) NOT NULL CHECK (amount >= 0),
+  transaction_date  DATE NOT NULL,
+  note              TEXT,
+  related_buy_id    UUID REFERENCES game_transactions(id) ON DELETE SET NULL,
+  created_at        TIMESTAMPTZ DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_game_transactions_date ON game_transactions(transaction_date DESC);
+CREATE INDEX IF NOT EXISTS idx_game_transactions_type ON game_transactions(type);
+
 -- 索引
 CREATE INDEX idx_travels_slug ON travels(slug);
 CREATE INDEX idx_travels_date ON travels(travel_date DESC);
@@ -81,3 +97,9 @@ CREATE POLICY "public_read_travels" ON travels FOR SELECT USING (true);
 CREATE POLICY "public_read_travel_photos" ON travel_photos FOR SELECT USING (true);
 CREATE POLICY "public_read_movies" ON movies FOR SELECT USING (true);
 CREATE POLICY "public_read_games" ON games FOR SELECT USING (true);
+
+ALTER TABLE game_transactions ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "public_read_game_transactions" ON game_transactions;
+DROP POLICY IF EXISTS "admin_all_game_transactions" ON game_transactions;
+CREATE POLICY "public_read_game_transactions" ON game_transactions FOR SELECT USING (true);
+CREATE POLICY "admin_all_game_transactions" ON game_transactions FOR ALL USING (true) WITH CHECK (true);

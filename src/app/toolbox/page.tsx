@@ -19,6 +19,12 @@ const tools = [
     title: "游戏发售表",
     description: "Steam 即将发售的游戏列表",
   },
+  {
+    href: "/toolbox/game-ledger",
+    icon: "💰",
+    title: "游戏收支账本",
+    description: "记录游戏买卖流水，追踪投入与盈亏",
+  },
 ];
 
 export default function ToolboxPage() {
