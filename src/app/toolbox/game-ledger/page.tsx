@@ -21,7 +21,9 @@ import * as XLSX from "xlsx";
 import {
   ArrowLeft,
   Download,
+  FileJson2,
   FileUp,
+  Pencil,
   Plus,
   Trash2,
   TrendingUp,
@@ -30,6 +32,7 @@ import {
 import type { GameTransaction } from "@/lib/game-transactions";
 import { aggregateByGame } from "@/lib/game-aggregate";
 import { parseGameCsv, type CsvMapping, type CsvParseResult } from "@/lib/game-csv";
+import { parseSaleExport, type SaleImportRow } from "@/lib/game-sales-import";
 import GameLedgerChart from "@/components/game-ledger/GameLedgerChart";
 
 const PLATFORMS = ["Steam", "Epic", "Xbox", "PS5", "Switch", "其他"];
@@ -54,6 +57,7 @@ export default function GameLedgerPage() {
   const [games, setGames] = useState<{ title: string; platform: string[] }[]>([]);
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   const [type, setType] = useState<"buy" | "sell">("buy");
@@ -76,6 +80,12 @@ export default function GameLedgerPage() {
   const [csvFileName, setCsvFileName] = useState("");
   const [csvSource, setCsvSource] = useState("");
   const [importing, setImporting] = useState(false);
+
+  const [salesOpen, setSalesOpen] = useState(false);
+  const [salesRows, setSalesRows] = useState<SaleImportRow[] | null>(null);
+  const [salesFileName, setSalesFileName] = useState("");
+  const [salesError, setSalesError] = useState("");
+  const [salesImporting, setSalesImporting] = useState(false);
 
   const load = useCallback(() => {
     Promise.all([fetch("/api/game-transactions"), fetch("/api/games")])
@@ -178,6 +188,7 @@ export default function GameLedgerPage() {
   }, [games]);
 
   const openModal = () => {
+    setEditingId(null);
     setType("buy");
     setGameName("");
     setPlatform(undefined);
@@ -188,16 +199,28 @@ export default function GameLedgerPage() {
     setModalOpen(true);
   };
 
+  const openEdit = (r: GameTransaction) => {
+    setEditingId(r.id);
+    setType(r.type);
+    setGameName(r.game_name);
+    setPlatform(r.platform ?? undefined);
+    setAmount(r.amount);
+    setDate(dayjs(r.transaction_date));
+    setNote(r.note || "");
+    setRelatedBuyId(r.related_buy_id ?? undefined);
+    setModalOpen(true);
+  };
+
   const save = async () => {
     if (!gameName.trim()) { message.warning("请输入游戏名称"); return; }
     if (amount === null || amount < 0) { message.warning("请输入有效金额"); return; }
-    if (type === "sell" && !relatedBuyId) { message.warning("请选择关联的买入记录"); return; }
     setSaving(true);
     try {
       const res = await fetch("/api/game-transactions", {
-        method: "POST",
+        method: editingId ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          id: editingId || undefined,
           type,
           game_name: gameName.trim(),
           platform: platform || null,
@@ -209,7 +232,7 @@ export default function GameLedgerPage() {
       });
       const data = await res.json();
       if (!res.ok) { message.error(data.error || "保存失败"); return; }
-      message.success("已记录");
+      message.success(editingId ? "已更新" : "已记录");
       setModalOpen(false);
       load();
     } catch {
@@ -317,6 +340,46 @@ export default function GameLedgerPage() {
     }
   };
 
+  const readSaleJson = (file: File) => {
+    setSalesError("");
+    setSalesRows(null);
+    setSalesFileName(file.name);
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = parseSaleExport(JSON.parse(String(reader.result || "").replace(/^\uFEFF/, "")));
+        if (parsed.error) setSalesError(parsed.error);
+        else setSalesRows(parsed.rows);
+      } catch {
+        setSalesError("JSON 解析失败，确认文件格式");
+      }
+    };
+    reader.onerror = () => setSalesError("读取文件失败");
+    reader.readAsText(file, "UTF-8");
+    return false;
+  };
+
+  const doImportSales = async () => {
+    if (!salesRows?.length) { message.warning("请先上传售卖交易 JSON"); return; }
+    setSalesImporting(true);
+    try {
+      const res = await fetch("/api/game-transactions/import-sales", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ items: salesRows }),
+      });
+      const data = await res.json();
+      if (!res.ok) { message.error(data.error || "导入失败"); return; }
+      message.success(`导入完成：新增 ${data.inserted} 笔，跳过重复 ${data.skipped} 笔`);
+      setSalesOpen(false);
+      load();
+    } catch {
+      message.error("导入失败");
+    } finally {
+      setSalesImporting(false);
+    }
+  };
+
   const detailColumns = [
     {
       title: "类型", dataIndex: "type", width: 60,
@@ -358,11 +421,16 @@ export default function GameLedgerPage() {
     },
     { title: "备注", dataIndex: "note", ellipsis: true, render: (v: string | null) => v || <span className="text-gray-300">-</span> },
     {
-      title: "", key: "action", width: 48,
+      title: "操作", key: "action", width: 88,
       render: (_: unknown, r: GameTransaction) => (
-        <button onClick={() => remove(r.id)} className="text-gray-300 transition-colors hover:text-red-500" aria-label="删除">
-          <Trash2 className="h-4 w-4" />
-        </button>
+        <div className="flex items-center gap-2">
+          <button onClick={() => openEdit(r)} className="text-gray-300 transition-colors hover:text-blue-500" aria-label="编辑">
+            <Pencil className="h-4 w-4" />
+          </button>
+          <button onClick={() => remove(r.id)} className="text-gray-300 transition-colors hover:text-red-500" aria-label="删除">
+            <Trash2 className="h-4 w-4" />
+          </button>
+        </div>
       ),
     },
   ];
@@ -395,6 +463,9 @@ export default function GameLedgerPage() {
         </div>
         <div className="flex items-center gap-2">
           <Button icon={<FileUp className="h-4 w-4" />} onClick={openImport}>导入 CSV</Button>
+          <Button icon={<FileJson2 className="h-4 w-4" />} onClick={() => { setSalesRows(null); setSalesError(""); setSalesFileName(""); setSalesOpen(true); }}>
+            导入售卖 JSON
+          </Button>
           <Button icon={<Download className="h-4 w-4" />} onClick={exportExcel} disabled={filtered.length === 0}>
             导出 Excel
           </Button>
@@ -609,7 +680,55 @@ export default function GameLedgerPage() {
       </Modal>
 
       <Modal
-        title="记一笔"
+        title="导入 Steam 售卖交易 JSON"
+        open={salesOpen}
+        onOk={doImportSales}
+        onCancel={() => setSalesOpen(false)}
+        confirmLoading={salesImporting}
+        okText="确认导入"
+        cancelText="取消"
+        okButtonProps={{ disabled: !salesRows?.length }}
+        width={720}
+        destroyOnHidden
+      >
+        <div className="space-y-4 py-2">
+          <AntdUpload.Dragger accept=".json,application/json" beforeUpload={readSaleJson} showUploadList={false} maxCount={1}>
+            <p className="mb-1"><FileJson2 className="mx-auto h-7 w-7 text-gray-400" /></p>
+            <p className="text-sm text-gray-600">{salesFileName || "点击或拖拽售卖交易 JSON 到这里"}</p>
+            <p className="mt-1 text-xs text-gray-400">Steam key 后台导出的售卖记录，支持数组或 {"{result:{content:[...]}}"} 格式</p>
+          </AntdUpload.Dragger>
+
+          {salesError && <p className="rounded-lg bg-rose-50 p-3 text-xs text-rose-600">{salesError}</p>}
+
+          {salesRows && (
+            <>
+              <div className="rounded-lg bg-gray-50 p-3 text-xs text-gray-500">
+                共 {salesRows.length} 笔卖出，合计 <span className="font-medium text-gray-700">{fmtMoney(salesRows.reduce((s, r) => s + r.amount, 0))}</span>
+                ；日期 {salesRows.reduce((a, r) => r.transaction_date < a ? r.transaction_date : a, salesRows[0].transaction_date)}
+                ~ {salesRows.reduce((a, r) => r.transaction_date > a ? r.transaction_date : a, salesRows[0].transaction_date)}
+                ；按订单号自动去重，已导入的会跳过。
+              </div>
+              <div className="max-h-56 overflow-auto rounded-lg border border-gray-100">
+                <Table
+                  columns={[
+                    { title: "游戏名称", dataIndex: "game_name", ellipsis: true },
+                    { title: "金额", dataIndex: "amount", width: 100, align: "right" as const, render: (v: number) => fmtMoney(v) },
+                    { title: "日期", dataIndex: "transaction_date", width: 110 },
+                    { title: "订单号", dataIndex: "txid", width: 150, ellipsis: true },
+                  ]}
+                  dataSource={salesRows.slice(0, 20).map((r) => ({ ...r, __key: r.txid || r.game_name + r.transaction_date }))}
+                  rowKey="__key"
+                  size="small"
+                  pagination={false}
+                />
+              </div>
+            </>
+          )}
+        </div>
+      </Modal>
+
+      <Modal
+        title={editingId ? "编辑记录" : "记一笔"}
         open={modalOpen}
         onOk={save}
         onCancel={() => setModalOpen(false)}
@@ -669,13 +788,14 @@ export default function GameLedgerPage() {
           </div>
           {type === "sell" && (
             <div className="space-y-1">
-              <label className="text-sm font-medium text-gray-600">关联买入记录（用于算盈亏）</label>
+              <label className="text-sm font-medium text-gray-600">关联买入记录（选填，用于算盈亏）</label>
               <Select
                 className="w-full"
                 value={relatedBuyId}
                 onChange={setRelatedBuyId}
-                placeholder="选择原买入记录"
+                placeholder="赠送或不记得成本可跳过"
                 options={buyOptions}
+                allowClear
                 showSearch
                 optionFilterProp="label"
               />

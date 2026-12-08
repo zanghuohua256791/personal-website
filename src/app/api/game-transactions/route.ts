@@ -78,6 +78,24 @@ export async function POST(request: NextRequest) {
   return NextResponse.json(data);
 }
 
+export async function PATCH(request: NextRequest) {
+  const body = await request.json();
+  const id = body.id;
+  if (!id) return NextResponse.json({ error: "id is required" }, { status: 400 });
+  const n = normalize(body as TxInput);
+  if ("error" in n) return NextResponse.json({ error: n.error }, { status: 400 });
+
+  const { data, error } = await supabaseAdmin
+    .from("game_transactions")
+    .update(n.value)
+    .eq("id", id)
+    .select()
+    .single();
+
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  return NextResponse.json(data);
+}
+
 export async function PUT(request: NextRequest) {
   const body = await request.json();
   const items = body.items;
