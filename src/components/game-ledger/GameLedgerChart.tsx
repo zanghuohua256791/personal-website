@@ -82,6 +82,11 @@ export default function GameLedgerChart({ records }: { records: GameTransaction[
     return { w, h, padL, padR, padT, plotW, plotH, x, y, values, points, ticks };
   }, [groups]);
 
+  // 每个 label 至少需要约 44px 水平空间，按可用宽度决定隔几个画一个
+  const labelEvery = bar ? Math.max(1, Math.ceil(44 / bar.step)) : 1;
+  const showLabel = (i: number) =>
+    i % labelEvery === 0 || i === groups.length - 1 || hoverIndex === i;
+
   const hovered = hoverIndex !== null ? groups[hoverIndex] : null;
 
   return (
@@ -124,16 +129,18 @@ export default function GameLedgerChart({ records }: { records: GameTransaction[
                   <g key={g.key}>
                     <rect x={cx - bar!.barW - 1} y={bar!.y(g.buy)} width={bar!.barW} height={Math.max(0, bh)} fill="#1A1A1A" rx="2" />
                     <rect x={cx + 1} y={bar!.y(g.sell)} width={bar!.barW} height={Math.max(0, sh)} fill="#10b981" rx="2" />
-                    <text
-                      x={cx}
-                      y={bar!.h - 12}
-                      textAnchor="middle"
-                      fontSize="10"
-                      fill={hoverIndex === i ? "#1A1A1A" : "#9ca3af"}
-                      fontWeight={hoverIndex === i ? 600 : 400}
-                    >
-                      {mode === "month" ? g.key.slice(2) : g.key}
-                    </text>
+                    {showLabel(i) && (
+                      <text
+                        x={cx}
+                        y={bar!.h - 12}
+                        textAnchor="middle"
+                        fontSize="10"
+                        fill={hoverIndex === i ? "#1A1A1A" : "#9ca3af"}
+                        fontWeight={hoverIndex === i ? 600 : 400}
+                      >
+                        {mode === "month" ? g.key.slice(2) : g.key}
+                      </text>
+                    )}
                     <rect
                       x={cx - bar!.step / 2}
                       y={bar!.padT}
@@ -180,9 +187,11 @@ export default function GameLedgerChart({ records }: { records: GameTransaction[
               {groups.map((g, i) => (
                 <g key={g.key}>
                   <circle cx={line!.x(i)} cy={line!.y(line!.values[i])} r="3" fill="#fff" stroke="#1A1A1A" strokeWidth="2" />
-                  <text x={line!.x(i)} y={line!.h - 10} textAnchor="middle" fontSize="10" fill="#9ca3af">
-                    {mode === "month" ? g.key.slice(2) : g.key}
-                  </text>
+                  {showLabel(i) && (
+                    <text x={line!.x(i)} y={line!.h - 10} textAnchor="middle" fontSize="10" fill="#9ca3af">
+                      {mode === "month" ? g.key.slice(2) : g.key}
+                    </text>
+                  )}
                   <rect
                     x={line!.x(i) - line!.plotW / groups.length / 2}
                     y={line!.padT}
