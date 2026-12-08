@@ -25,6 +25,7 @@ import {
   FileUp,
   Pencil,
   Plus,
+  Search,
   Trash2,
   TrendingUp,
   Wallet,
@@ -71,6 +72,7 @@ export default function GameLedgerPage() {
   const [filterType, setFilterType] = useState<FilterType>("all");
   const [filterPlatform, setFilterPlatform] = useState<string | undefined>(undefined);
   const [filterYear, setFilterYear] = useState<string | undefined>(undefined);
+  const [keyword, setKeyword] = useState("");
   const [sortKey, setSortKey] = useState<SortKey>("date");
   const [viewMode, setViewMode] = useState<ViewMode>("flow");
 
@@ -149,10 +151,12 @@ export default function GameLedgerPage() {
   }, [yearRecords]);
 
   const filtered = useMemo(() => {
+    const kw = keyword.trim().toLowerCase();
     const list = records.filter((r) => {
       if (filterType !== "all" && r.type !== filterType) return false;
       if (filterPlatform && r.platform !== filterPlatform) return false;
       if (filterYear && !r.transaction_date.startsWith(filterYear)) return false;
+      if (kw && ![r.game_name, r.platform || "", r.note || "", r.transaction_date].some((v) => v.toLowerCase().includes(kw))) return false;
       return true;
     });
     list.sort((a, b) => {
@@ -165,7 +169,7 @@ export default function GameLedgerPage() {
       return b.transaction_date.localeCompare(a.transaction_date);
     });
     return list;
-  }, [records, filterType, filterPlatform, filterYear, sortKey, profitOf]);
+  }, [records, filterType, filterPlatform, filterYear, keyword, sortKey, profitOf]);
 
   const aggregates = useMemo(() => aggregateByGame(filtered), [filtered]);
 
@@ -508,6 +512,14 @@ export default function GameLedgerPage() {
           allowClear
           style={{ width: 110 }}
           options={years.map((y) => ({ value: y, label: `${y}年` }))}
+        />
+        <Input
+          value={keyword}
+          onChange={(e) => setKeyword(e.target.value)}
+          placeholder="搜索游戏名/平台/备注/日期"
+          allowClear
+          prefix={<Search className="h-3.5 w-3.5 text-gray-400" />}
+          style={{ width: 220 }}
         />
         {viewMode === "flow" && (
           <Select
