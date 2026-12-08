@@ -35,7 +35,7 @@ import { parseGameCsv, type CsvMapping, type CsvParseResult } from "@/lib/game-c
 import { parseSaleExport, type SaleImportRow } from "@/lib/game-sales-import";
 import GameLedgerChart from "@/components/game-ledger/GameLedgerChart";
 
-const PLATFORMS = ["Steam", "Epic", "Xbox", "Humble", "PS5", "Switch", "其他"];
+const PLATFORMS = ["Steam", "Epic", "Xbox", "Humble", "PS5", "Switch", "亚马逊", "其他"];
 
 const fmtMoney = (v: number) =>
   `¥${v.toLocaleString("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
