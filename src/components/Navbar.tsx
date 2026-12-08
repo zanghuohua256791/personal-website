@@ -19,7 +19,7 @@ export default function Navbar() {
   if (isAdmin) return null;
 
   return (
-    <header className="fixed top-0 left-0 right-0 z-50">
+    <header className="relative z-50">
       <nav className="mx-auto max-w-content px-6 py-4">
         <div className="flex items-center justify-between rounded-2xl bg-white/70 backdrop-blur-xl px-6 py-3 shadow-sm ring-1 ring-black/5">
           <Link

@@ -20,7 +20,7 @@ export default function RootLayout({
     <html lang="zh-CN">
       <body className="min-h-screen">
         <Navbar />
-        <main className="mx-auto max-w-content px-6 pt-28 pb-16">
+        <main className="mx-auto max-w-content px-6 pt-8 pb-16">
           {children}
         </main>
         <Footer />
