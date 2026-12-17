@@ -63,6 +63,7 @@ CREATE TABLE IF NOT EXISTS game_transactions (
   game_name         TEXT NOT NULL,
   platform          TEXT,
   amount            NUMERIC(12, 2) NOT NULL CHECK (amount >= 0),
+  quantity          INTEGER DEFAULT 1 CHECK (quantity >= 1),
   transaction_date  DATE NOT NULL,
   note              TEXT,
   related_buy_id    UUID REFERENCES game_transactions(id) ON DELETE SET NULL,

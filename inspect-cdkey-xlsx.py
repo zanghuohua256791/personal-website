@@ -1,0 +1,16 @@
+import pandas as pd
+p = r"C:\Users\智慧交通04\Downloads\686707965964587008-CnKeyTx-20231208--20241206-his-1.xlsx"
+df = pd.read_excel(p, sheet_name='CDK订单明细', dtype=str)
+print("总行数:", len(df))
+print("交易状态分布:")
+print(df['交易状态'].value_counts(dropna=False).to_string())
+print("订单类型分布:")
+print(df['订单类型'].value_counts(dropna=False).to_string())
+ok = df[df['交易状态'] == '已完成'].copy()
+print("已完成行数:", len(ok))
+print("日期范围:", ok['下单时间'].min(), "~", ok['下单时间'].max())
+print("销售额合计:", pd.to_numeric(ok['销售额'], errors='coerce').sum())
+print("收入合计:", pd.to_numeric(ok['收入'], errors='coerce').sum())
+print("游戏为空:", ok['游戏'].isna().sum())
+print("游戏种类:", ok['游戏'].nunique())
+print(ok['游戏'].value_counts().head(20).to_string())

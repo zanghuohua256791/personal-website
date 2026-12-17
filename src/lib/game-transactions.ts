@@ -4,6 +4,7 @@ export interface GameTransaction {
   game_name: string;
   platform: string | null;
   amount: number;
+  quantity?: number | null;
   transaction_date: string;
   note: string | null;
   related_buy_id: string | null;

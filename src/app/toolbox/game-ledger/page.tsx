@@ -41,6 +41,10 @@ const PLATFORMS = ["Steam", "Epic", "Xbox", "Humble", "PS5", "Switch", "亚马�
 const fmtMoney = (v: number) =>
   `¥${v.toLocaleString("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
+// 数量缺省为 1；单价 = 总价 ÷ 数量
+const qtyOf = (r: GameTransaction) => (r.quantity && r.quantity >= 1 ? r.quantity : 1);
+const unitPriceOf = (r: GameTransaction) => r.amount / qtyOf(r);
+
 type FilterType = "all" | "buy" | "sell";
 type SortKey = "date" | "amount" | "profit";
 type ViewMode = "flow" | "aggregate";
@@ -65,6 +69,7 @@ export default function GameLedgerPage() {
   const [gameName, setGameName] = useState("");
   const [platform, setPlatform] = useState<string | undefined>(undefined);
   const [amount, setAmount] = useState<number | null>(null);
+  const [quantity, setQuantity] = useState<number | null>(1);
   const [date, setDate] = useState<Dayjs>(dayjs());
   const [note, setNote] = useState("");
   const [relatedBuyId, setRelatedBuyId] = useState<string | undefined>(undefined);
@@ -197,6 +202,7 @@ export default function GameLedgerPage() {
     setGameName("");
     setPlatform(undefined);
     setAmount(null);
+    setQuantity(1);
     setDate(dayjs());
     setNote("");
     setRelatedBuyId(undefined);
@@ -209,6 +215,7 @@ export default function GameLedgerPage() {
     setGameName(r.game_name);
     setPlatform(r.platform ?? undefined);
     setAmount(r.amount);
+    setQuantity(qtyOf(r));
     setDate(dayjs(r.transaction_date));
     setNote(r.note || "");
     setRelatedBuyId(r.related_buy_id ?? undefined);
@@ -229,6 +236,7 @@ export default function GameLedgerPage() {
           game_name: gameName.trim(),
           platform: platform || null,
           amount,
+          quantity: quantity && quantity >= 1 ? Math.floor(quantity) : 1,
           transaction_date: date.format("YYYY-MM-DD"),
           note: note || null,
           related_buy_id: type === "sell" ? relatedBuyId : null,
@@ -268,7 +276,9 @@ export default function GameLedgerPage() {
         "类型": r.type === "buy" ? "买入" : "卖出",
         "游戏名称": r.game_name,
         "平台": r.platform || "",
-        "金额": r.amount,
+        "金额（总价）": r.amount,
+        "数量": qtyOf(r),
+        "单价": unitPriceOf(r),
         "时间": r.transaction_date,
         "关联买入": r.related_buy_id ? buys.find((b) => b.id === r.related_buy_id)?.game_name || "" : "",
         "盈亏": p ? p.pnl.toFixed(2) : "",
@@ -390,6 +400,8 @@ export default function GameLedgerPage() {
       render: (v: string) => <Tag color={v === "buy" ? "red" : "green"}>{v === "buy" ? "买入" : "卖出"}</Tag>,
     },
     { title: "金额", dataIndex: "amount", width: 100, render: (v: number) => fmtMoney(v) },
+    { title: "数量", key: "quantity", width: 70, align: "right" as const, render: (_: unknown, r: GameTransaction) => qtyOf(r) },
+    { title: "单价", key: "unitPrice", width: 100, align: "right" as const, render: (_: unknown, r: GameTransaction) => fmtMoney(unitPriceOf(r)) },
     { title: "时间", dataIndex: "transaction_date", width: 110 },
     {
       title: "盈亏", key: "profit", width: 120,
@@ -409,6 +421,8 @@ export default function GameLedgerPage() {
     { title: "游戏名称", dataIndex: "game_name", ellipsis: true },
     { title: "平台", dataIndex: "platform", width: 90, render: (v: string | null) => v || <span className="text-gray-300">-</span> },
     { title: "金额", dataIndex: "amount", width: 110, align: "right" as const, render: (v: number) => <span className="font-medium">{fmtMoney(v)}</span> },
+    { title: "数量", key: "quantity", width: 70, align: "right" as const, render: (_: unknown, r: GameTransaction) => qtyOf(r) },
+    { title: "单价", key: "unitPrice", width: 100, align: "right" as const, render: (_: unknown, r: GameTransaction) => fmtMoney(unitPriceOf(r)) },
     { title: "时间", dataIndex: "transaction_date", width: 110 },
     {
       title: "盈亏", key: "profit", width: 130, align: "right" as const,
@@ -790,8 +804,20 @@ export default function GameLedgerPage() {
               />
             </div>
             <div className="space-y-1">
-              <label className="text-sm font-medium text-gray-600">金额（元）</label>
+              <label className="text-sm font-medium text-gray-600">金额（总价，元）</label>
               <InputNumber className="w-full" min={0} step={1} precision={2} value={amount} onChange={setAmount} placeholder="如 298" />
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-1">
+              <label className="text-sm font-medium text-gray-600">数量</label>
+              <InputNumber className="w-full" min={1} step={1} precision={0} value={quantity} onChange={(v) => setQuantity(v)} placeholder="默认 1" />
+            </div>
+            <div className="space-y-1">
+              <label className="text-sm font-medium text-gray-600">单价（自动）</label>
+              <div className="flex h-8 items-center rounded-md border border-gray-200 bg-gray-50 px-3 text-sm text-gray-500">
+                {fmtMoney(amount != null && quantity && quantity >= 1 ? amount / Math.floor(quantity) : 0)}
+              </div>
             </div>
           </div>
           <div className="space-y-1">

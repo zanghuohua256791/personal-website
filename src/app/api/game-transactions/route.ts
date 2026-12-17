@@ -8,6 +8,7 @@ type TxInput = {
   game_name: string;
   platform?: string | null;
   amount: number;
+  quantity?: number | null;
   transaction_date?: string;
   note?: string | null;
   related_buy_id?: string | null;
@@ -18,6 +19,7 @@ type NormalizedTx = {
   game_name: string;
   platform: string | null;
   amount: number;
+  quantity: number;
   transaction_date: string;
   note: string | null;
   related_buy_id: string | null;
@@ -29,12 +31,14 @@ function normalize(input: TxInput): { value: NormalizedTx } | { error: string } 
   const gameName = String(input.game_name || "").trim();
   const platform = input.platform ? String(input.platform).trim() : null;
   const amount = Number(input.amount);
+  const quantity = input.quantity != null ? Math.floor(Number(input.quantity)) : 1;
   const transactionDate = input.transaction_date || new Date().toISOString().slice(0, 10);
   const relatedBuyId = input.related_buy_id || null;
 
   if (type !== "buy" && type !== "sell") return { error: "类型必须是 buy 或 sell" };
   if (!gameName) return { error: "游戏名称不能为空" };
   if (!Number.isFinite(amount) || amount < 0) return { error: "金额必须是非负数" };
+  if (!Number.isFinite(quantity) || quantity < 1) return { error: "数量必须是正整数" };
 
   return {
     value: {
@@ -42,11 +46,28 @@ function normalize(input: TxInput): { value: NormalizedTx } | { error: string } 
       game_name: gameName,
       platform,
       amount,
+      quantity,
       transaction_date: transactionDate,
       note: input.note || null,
       related_buy_id: type === "sell" ? relatedBuyId : null,
     },
   };
+}
+
+// 数据库可能尚未执行 ADD COLUMN quantity —— 探测一次并缓存，列不存在时写入自动剔除该字段，
+// 保证加列前后页面都能正常保存（未加列时数量不生效，单价 = 总价）
+let quantityColumnCache: boolean | null = null;
+async function hasQuantityColumn(): Promise<boolean> {
+  if (quantityColumnCache !== null) return quantityColumnCache;
+  const { error } = await supabaseAdmin.from("game_transactions").select("quantity").limit(1);
+  quantityColumnCache = !error;
+  return quantityColumnCache;
+}
+async function storable<T extends { quantity: number }>(v: T): Promise<T | Omit<T, "quantity">> {
+  if (await hasQuantityColumn()) return v;
+  const rest = { ...v } as Record<string, unknown>;
+  delete rest.quantity;
+  return rest as Omit<T, "quantity">;
 }
 
 export async function GET() {
@@ -70,7 +91,7 @@ export async function POST(request: NextRequest) {
 
   const { data, error } = await supabaseAdmin
     .from("game_transactions")
-    .insert(n.value)
+    .insert(await storable(n.value))
     .select()
     .single();
 
@@ -87,7 +108,7 @@ export async function PATCH(request: NextRequest) {
 
   const { data, error } = await supabaseAdmin
     .from("game_transactions")
-    .update(n.value)
+    .update(await storable(n.value))
     .eq("id", id)
     .select()
     .single();
@@ -110,6 +131,9 @@ export async function PUT(request: NextRequest) {
     values.push(n.value);
   }
   if (values.length === 0) return NextResponse.json({ inserted: 0 });
+
+  // 列不存在时剔除 quantity，避免批量导入整体失败
+  if (!(await hasQuantityColumn())) values.forEach((v) => { delete (v as Record<string, unknown>).quantity; });
 
   const allValues = values;
   const buyValues = allValues.filter((v) => v.type === "buy");
